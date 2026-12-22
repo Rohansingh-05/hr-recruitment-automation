@@ -1,0 +1,121 @@
+{
+  "name": "ITECHSERV HR Recruitment Automation (India Compliant)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "shortlist-approved",
+        "responseMode": "onReceived"
+      },
+      "id": "1",
+      "name": "Webhook: Shortlist Approved",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 260]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.HR_APP_BASE_URL}}/api/calling/preflight?applicationId={{$json.body.applicationId}}",
+        "options": {}
+      },
+      "id": "2",
+      "name": "HTTP: 5-Point Compliance Preflight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 260]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.report.allowedToTestDryRun}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "3",
+      "name": "IF: Compliance Gate Passed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [660, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.HR_APP_BASE_URL}}/api/calling/initiate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"applicationId\": \"{{$node['Webhook: Shortlist Approved'].json.body.applicationId}}\",\n  \"mode\": \"{{$env.ALLOW_LIVE_CALLING === 'true' ? 'live' : 'dry-run'}}\",\n  \"simulatedOutcome\": \"Interested\"\n}"
+      },
+      "id": "4",
+      "name": "HTTP: Initiate Call (Gated)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 180]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.HR_APP_BASE_URL}}/api/calling/initiate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"applicationId\": \"{{$node['Webhook: Shortlist Approved'].json.body.applicationId}}\",\n  \"mode\": \"dry-run\"\n}"
+      },
+      "id": "5",
+      "name": "HTTP: Log Blocked Attempt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 360]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10 * * 1-6"
+            }
+          ]
+        }
+      },
+      "id": "6",
+      "name": "Cron: Daily 10 AM IST Report",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [180, 500]
+    },
+    {
+      "parameters": {
+        "url": "={{$env.HR_APP_BASE_URL}}/api/dashboard",
+        "options": {}
+      },
+      "id": "7",
+      "name": "HTTP: Fetch Live DB Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 500]
+    }
+  ],
+  "connections": {
+    "Webhook: Shortlist Approved": {
+      "main": [[{ "node": "HTTP: 5-Point Compliance Preflight", "type": "main", "index": 0 }]]
+    },
+    "HTTP: 5-Point Compliance Preflight": {
+      "main": [[{ "node": "IF: Compliance Gate Passed", "type": "main", "index": 0 }]]
+    },
+    "IF: Compliance Gate Passed": {
+      "main": [
+        [{ "node": "HTTP: Initiate Call (Gated)", "type": "main", "index": 0 }],
+        [{ "node": "HTTP: Log Blocked Attempt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Cron: Daily 10 AM IST Report": {
+      "main": [[{ "node": "HTTP: Fetch Live DB Metrics", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata"
+  }
+}

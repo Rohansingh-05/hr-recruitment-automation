@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hr-recruitment
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: APP_USERNAME, sync: false }
+      - { key: APP_PASSWORD, sync: false }
+      - { key: TWILIO_ACCOUNT_SID, sync: false }
+      - { key: TWILIO_AUTH_TOKEN, sync: false }
+      - { key: TWILIO_FROM_NUMBER, sync: false }
+      - { key: TWILIO_WEBHOOK_BASE_URL, sync: false }
+      - { key: APPROVED_TEST_NUMBERS, sync: false }
+      - { key: AUTO_CALLING_ENABLED, value: "true" }
+      - { key: ALLOW_LIVE_CALLING, value: "false" }
+      - { key: ALLOW_THIRD_PARTY_AI, value: "false" }
