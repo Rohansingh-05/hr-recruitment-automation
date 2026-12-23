@@ -121,20 +121,39 @@ export async function initiateTwilioCall(params: {
   }
 
   const authHeader = Buffer.from(`${accountSid}:${authToken}`).toString("base64");
-  const res = await fetch(
-    `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`,
-    {
+  const send = (params: URLSearchParams) =>
+    fetch(`https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`, {
       method: "POST",
       headers: {
         Authorization: `Basic ${authHeader}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: body.toString(),
+      body: params.toString(),
+    });
+
+  let res = await send(body);
+  let failure = res.ok ? "" : await res.text();
+
+  // Trial accounts reject custom scripts. Fall back to Twilio's sample message,
+  // for test calls only: it has no AI disclosure or opt-out, so never for live calling.
+  if (!cfg.allowLiveCalling && failure.includes("limited parameter access")) {
+    const trial = new URLSearchParams({
+      To: params.toE164,
+      From: from,
+      Url: "https://webhooks.twilio.com/v1/Voice/Template/voice_text_to_speech",
+    });
+    if (statusCallback) trial.set("StatusCallback", statusCallback);
+    res = await send(trial);
+    failure = res.ok ? "" : await res.text();
+    if (failure.includes("limited parameter access")) {
+      trial.delete("From");
+      res = await send(trial);
+      failure = res.ok ? "" : await res.text();
     }
-  );
+  }
 
   if (!res.ok) {
-    throw new Error(`Twilio call failed (${res.status}): ${await res.text()}`);
+    throw new Error(`Twilio call failed (${res.status}): ${failure}`);
   }
 
   const json = (await res.json()) as { sid: string; status: string };
